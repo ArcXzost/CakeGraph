@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "phpkg": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/phpkg-mcp",
+      "args": [],
+      "env": {
+        "PHPKG_PROJECT_ROOT": "${CLAUDE_PROJECT_DIR}",
+        "CLAUDE_PLUGIN_DATA": "${CLAUDE_PLUGIN_DATA}"
+      }
+    }
+  }
+}

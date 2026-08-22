@@ -4,7 +4,7 @@ import re
 import sys
 
 # 1. Verify _node_type_for_class
-from cake_kg.indexer.extractor import _node_type_for_class
+from phpkg.indexer.extractor import _node_type_for_class
 
 assert _node_type_for_class("MarginsController") == "Controller"
 assert _node_type_for_class("MarginsTable") == "OrmTable"
@@ -18,7 +18,7 @@ assert _node_type_for_class("BackupShell") == "Shell"
 assert _node_type_for_class("SendEmailTask") == "Task"
 
 # 2. Verify file type patterns match expected CakePHP 2 paths
-from cake_kg.indexer.extractor import _FILE_TYPE_PATTERNS
+from phpkg.indexer.extractor import _FILE_TYPE_PATTERNS
 
 
 def detect(path):
@@ -39,7 +39,7 @@ assert detect("vendor/something/Shell.php") != "shell_v2"  # ponytail: tightened
 # Can't easily test without a tree-sitter tree, but at least check it's callable
 import inspect
 
-from cake_kg.indexer.extractor import resolve_class_registry_calls
+from phpkg.indexer.extractor import resolve_class_registry_calls
 
 sig = inspect.signature(resolve_class_registry_calls)
 assert len(sig.parameters) == 1  # ponytail: was 3 params, now 1

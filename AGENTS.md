@@ -1,25 +1,25 @@
-# AGENTS.md — cake-kg Tool Reference for AI Agents
+# AGENTS.md — phpkg Tool Reference for AI Agents
 
 ## Overview
 
-cake-kg provides a CakePHP-aware knowledge graph with 22+ tools accessible via MCP.
+phpkg provides a CakePHP-aware knowledge graph with 22+ tools accessible via MCP.
 The graph is stored in an embedded KuzuDB database — no external server required.
 
 Supports **CakePHP 2, 3, 4, and 5** with framework-aware indexing.
 
 ## Configuration
 
-Place a `cake-kg.yaml` in your project root (or `~/.config/cake-kg/config.yaml`):
+Place a `phpkg.yaml` in your project root (or `~/.config/phpkg/config.yaml`):
 
 ```yaml
-# cake-kg.yaml
+# phpkg.yaml
 project:
-    root: /var/sites/bizomweb2
+    root: /path/to/your-project
     cake_version: 2 # Auto-detected if omitted
     cakephp_core_path: /usr/share/php/Cake_2.10 # External Cake core
 
 database:
-    path: .cake-kg/graph.db
+    path: .phpkg/graph.db
 
 mcp:
     read_only: true # Prevents lock conflicts with indexer
@@ -111,20 +111,20 @@ mcp:
 
 | Command                | Purpose                  | Example                                     |
 | ---------------------- | ------------------------ | ------------------------------------------- |
-| `cake-kg index`        | Index project into graph | `cake-kg index /var/sites/bizomweb2`        |
-| `cake-kg serve`        | Start MCP server         | `cake-kg serve --db /path/to/graph.db`      |
-| `cake-kg watch`        | Watch for changes        | `cake-kg watch /var/sites/bizomweb2`        |
-| `cake-kg status`       | Show graph stats         | `cake-kg status /var/sites/bizomweb2`       |
-| `cake-kg query`        | Search graph             | `cake-kg query "Margin" --type Model`       |
-| `cake-kg blast-radius` | Impact analysis          | `cake-kg blast-radius "save" --type Method` |
-| `cake-kg dead-code`    | Find unused symbols      | `cake-kg dead-code --type Method`           |
-| `cake-kg coupling`     | Coupling analysis        | `cake-kg coupling --type Controller`        |
-| `cake-kg data-flow`    | Trace data flow          | `cake-kg data-flow "index" --type Action`   |
-| `cake-kg ide-helpers`  | Generate IDE helpers     | `cake-kg ide-helpers --all`                 |
+| `phpkg index`        | Index project into graph | `phpkg index /path/to/your-project`        |
+| `phpkg serve`        | Start MCP server         | `phpkg serve --db /path/to/graph.db`      |
+| `phpkg watch`        | Watch for changes        | `phpkg watch /path/to/your-project`        |
+| `phpkg status`       | Show graph stats         | `phpkg status /path/to/your-project`       |
+| `phpkg query`        | Search graph             | `phpkg query "Margin" --type Model`       |
+| `phpkg blast-radius` | Impact analysis          | `phpkg blast-radius "save" --type Method` |
+| `phpkg dead-code`    | Find unused symbols      | `phpkg dead-code --type Method`           |
+| `phpkg coupling`     | Coupling analysis        | `phpkg coupling --type Controller`        |
+| `phpkg data-flow`    | Trace data flow          | `phpkg data-flow "index" --type Action`   |
+| `phpkg ide-helpers`  | Generate IDE helpers     | `phpkg ide-helpers --all`                 |
 
 ## IDE Helper Generation
 
-`cake-kg ide-helpers --all` generates:
+`phpkg ide-helpers --all` generates:
 
 | File                 | Purpose                                               |
 | -------------------- | ----------------------------------------------------- |
@@ -134,9 +134,9 @@ mcp:
 
 ## Workflow Tips
 
-1. Start with `cake-kg status` to check what's indexed
+1. Start with `phpkg status` to check what's indexed
 2. Use `search_symbols` to find what you need
 3. Use `get_data_flow` to understand how code connects
 4. Use `blast_radius` before making changes
-5. Use `cake-kg ide-helpers --all` after indexing for IDE autocompletion
+5. Use `phpkg ide-helpers --all` after indexing for IDE autocompletion
 6. CakePHP 2 projects: set `cake_version: 2` in config for proper detection

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "phpkg",
+  "description": "Code knowledge graph and MCP tooling for large legacy PHP codebases (CakePHP 2/3 and Laravel).",
+  "owner": {
+    "name": "Lohit Majumder",
+    "url": "https://github.com/ArcXzost"
+  },
+  "plugins": [
+    {
+      "name": "phpkg",
+      "source": "./",
+      "description": "Code knowledge graph for legacy PHP (CakePHP 2/3 + Laravel) with an MCP server, navigation skill and index-freshness hooks.",
+      "version": "0.1.0",
+      "category": "development",
+      "keywords": [
+        "php",
+        "cakephp",
+        "laravel",
+        "legacy-code",
+        "code-search"
+      ]
+    }
+  ]
+}

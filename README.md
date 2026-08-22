@@ -1,140 +1,156 @@
-# cake-kg
+# phpkg
 
-**CakePHP Knowledge Graph + MCP Server**
+**A code knowledge graph for large legacy PHP codebases — CakePHP 2/3 and Laravel — served to coding agents over MCP.**
 
-A local-first, zero-server knowledge graph tool that indexes a CakePHP codebase into a structural graph database and exposes it to AI coding agents through a Model Context Protocol (MCP) server.
+Legacy PHP defeats both of an AI agent's usual moves. The files are too big to
+read, and the symbol names are too repetitive to grep. In the codebase this was
+built against:
 
-## Quick Start
+| File | Lines | Tokens to read it | `get_file` method index | Saving |
+|---|---:|---:|---:|---:|
+| `OrderRepository.php` | 34,053 | ~447,000 | **4,249** | 99.0% |
+| `PaymentsController.php` | 30,267 | ~399,500 | — | — |
+| `UsersController.php` | 18,395 | ~212,700 | **10,427** | 95.1% |
+
+Reading *one* of those files can consume an entire context window. Meanwhile
+**279** methods in that codebase are named `index`, 230 `add`, 211 `edit` — so
+`grep "function index"` returns 279 hits with no way to rank them.
+
+phpkg parses the codebase once with tree-sitter, resolves it into a graph
+(symbols, callers, routes, model associations, DB-table access), and serves 36
+tools over MCP so your agent asks precise questions instead of reading files.
+
+```
+get_symbol("applyScheme")     → file + exact start_line/end_line  (~200 tokens)
+get_callers("applyScheme")    → real CALLS_METHOD edges, not text matches
+table_consumers("orders")     → every reader/writer, across every stack
+blast_radius("applyScheme")   → what breaks if you change it
+```
+
+---
+
+## Install
+
+### Claude Code (plugin — MCP + skill + hooks in one)
+
+```
+/plugin marketplace add ArcXzost/phpkg
+/plugin install phpkg@phpkg
+```
+
+Then, in your PHP project:
+
+```
+/phpkg-setup
+```
+
+That detects your stacks, builds the graph, and verifies it. No Python setup —
+the plugin bootstraps its own environment via `uv`.
+
+### Any other agent (opencode, Cursor, Zed, Codex…)
 
 ```bash
-# Install
-uv sync
-
-# Index a CakePHP project
-cake-kg index /path/to/cakephp-project
-
-# Start the MCP server (stdio for local agents)
-cake-kg serve
-
-# Check graph status
-cake-kg status /path/to/cakephp-project
-
-# Search the graph
-cake-kg query "ArticlesController" --type Controller
+uv tool install phpkg          # or: pipx install phpkg
+phpkg init && phpkg index      # in your PHP project
+phpkg mcp-config opencode --write
 ```
 
-## Features
+`mcp-config` supports `claude-code`, `opencode`, `cursor`, `zed`, `codex` and
+`generic`. It merges into an existing config rather than overwriting it.
 
-- **22 MCP tools** for AI coding agents
-- **CakePHP convention awareness** — resolves associations, routes, templates, behaviors, components, helpers, and plugin namespaces automatically
-- **Incremental indexing** with xxhash64 change detection
-- **Live file watching** with watchdog
-- **Hybrid search** — BM25 keyword + NVIDIA NIM vector search + RRF fusion
-- **Community detection** — Leiden clustering via graspologic
-- **Zero server** — embedded KuzuDB, no external database needed
+---
 
-## Architecture
+## What it indexes
 
-```
-cake-kg/
-├── cake_kg/
-│   ├── cli.py                  # Click CLI (index, watch, serve, status, query)
-│   ├── indexer/
-│   │   ├── parser.py           # tree-sitter PHP parser
-│   │   ├── extractor.py        # AST → nodes/edges
-│   │   ├── walker.py           # File walker + watchdog
-│   │   ├── graph_writer.py     # KuzuDB MERGE writer
-│   │   ├── community.py        # Leiden community detection
-│   │   ├── embeddings.py       # NVIDIA NIM embedding client
-│   │   ├── search_index.py     # BM25 + vector + RRF
-│   │   └── resolver/
-│   │       ├── inflector.py    # CakePHP Inflector port
-│   │       ├── associations.py # ORM association resolver
-│   │       ├── routes.py       # Convention routing
-│   │       ├── views.py        # View template binder
-│   │       ├── mixins.py       # Behavior/Component/Helper
-│   │       └── plugins.py      # Plugin namespace resolver
-│   ├── db/
-│   │   ├── schema.py           # KuzuDB DDL (18 tables, 21 rels)
-│   │   ├── connection.py       # DB connection factory
-│   │   └── queries.py          # Cypher query templates
-│   ├── mcp_server/
-│   │   ├── server.py           # FastMCP server
-│   │   ├── formatters.py       # Response formatting
-│   │   └── tools/              # 22 tool definitions
-│   └── models/
-│       ├── nodes.py            # Pydantic node models
-│       └── edges.py            # Pydantic edge models
-```
+**Both stacks, one graph.** Many legacy PHP estates run a monolith and a newer
+framework over the *same database*. phpkg joins them on physical table nodes, so
+you can ask what no single-stack tool can answer: *if I change this repository,
+what on the other side of the codebase reads the tables it writes?*
 
-## MCP Tools (22)
+| | |
+|---|---|
+| **CakePHP 2/3** | Controllers, actions, models, behaviors, components, helpers, templates, routes, shells |
+| **Laravel** | Controllers, Eloquent models, repositories, services, providers, routes, form requests, observers, container bindings |
+| **Shared** | `DbTable` nodes — the join between stacks |
 
-### Lookup
-- `get_symbol` — Look up a symbol by name, FQN, or ID
-- `get_file` — Get file info and contained symbols
-- `get_class_hierarchy` — Trace inheritance chains
+Convention-driven CakePHP and declaration-driven Laravel get separate resolvers,
+because they establish structure in opposite directions.
 
-### Navigation
-- `get_callers` — Find all callers of a method
-- `get_callees` — Find all methods called by a method
-- `get_dependencies` — Outgoing dependencies
-- `get_dependents` — Incoming dependencies
-- `get_data_flow` — **Flagship** — trace data flow through the graph
-
-### Impact Analysis
-- `blast_radius` — Blast radius of changing a symbol
-- `find_dead_code` — Find unreferenced symbols
-- `coupling_analysis` — Measure component coupling
-
-### Search
-- `search_symbols` — Keyword/semantic/hybrid search
-- `find_pattern` — Substring pattern matching
-- `search_by_type` — List all symbols of a type
-
-### CakePHP
-- `get_controller_action` — Controller + actions + bindings
-- `get_model_associations` — ORM associations (belongsTo, hasMany, etc.)
-- `get_route_handler` — Find handler for a URL route
-- `get_template_vars` — Template variables set by an action
-- `get_behaviors` — Behaviors attached to a model
-- `get_plugin_namespace` — Symbols within a plugin
-
-### Meta
-- `graph_stats` — Node counts and index status
-- `list_communities` — Detected code communities
-- `health_check` — System health
-
-## Embeddings (Optional)
-
-To enable semantic search, set the NVIDIA API key:
+## Commands
 
 ```bash
-export NVIDIA_API_KEY=nvapi-...
-cake-kg index /path/to/project --embeddings
+phpkg init          # detect stacks, write phpkg.yaml
+phpkg index         # build the graph
+phpkg watch         # incremental reindex on file changes
+phpkg serve         # start the MCP server
+phpkg status        # generation, index age, node/edge counts
+phpkg summarize     # plain-English summaries (see below)
+phpkg mcp-config    # emit MCP config for a given agent
 ```
 
-This uses `nvidia/llama-nemotron-embed-1b-v2` (2048-dim) via the NVIDIA NIM API. The tool is fully functional without embeddings using BM25 keyword search.
+### Reindexing while the server is live
 
-## MCP Server Configuration
+Kuzu takes an exclusive cross-process lock *even read-only*, so "server running"
+and "indexer running" cannot share one database file. phpkg writes each index
+run to a new **generation** and atomically flips a marker; the live server
+reopens on its next tool call. `phpkg index` is safe to run at any time, and
+`phpkg watch` is safe to leave running.
 
-### Claude Code / Cursor
+### Semantic summaries (optional, no API key)
 
-```json
-{
-  "mcpServers": {
-    "cake-kg": {
-      "command": "cake-kg",
-      "args": ["serve"]
-    }
-  }
-}
-```
-
-### Remote (HTTP)
+The graph knows *where* a method is and *what calls it* — never *what it does*.
+`phpkg summarize` fills that in, and **your agent writes the prose**, so there's
+no API key and no per-run cost:
 
 ```bash
-cake-kg serve --transport streamable-http --port 8765
+phpkg summarize next <module> -o batch.json   # methods + source out
+#   agent writes {id: sentence} into answers.json
+phpkg summarize apply answers.json            # summaries in
 ```
+
+Summaries survive reindexing for unchanged methods, so a re-run only costs
+effort for code that actually changed. Read them back with `describe_symbol` /
+`describe_module`. The module-level *links* (cross-module calls, shared tables)
+are derived mechanically from existing edges — those cost nothing and work
+immediately.
+
+## Configuration
+
+`phpkg init` writes `phpkg.yaml`. Detection reads composer.json constraints and
+layout markers; it never infers a CakePHP major version from a directory name,
+because the wrong extractor produces a confidently *empty* graph rather than an
+error. If detection reports `ambiguous`, set `stack:` yourself.
+
+```yaml
+repos:
+  - name: legacy-monolith
+    root: .
+    stack: cake2          # cake2 | cake3 | laravel
+    app_path: app
+    exclude: [app/Vendor, vendor, app/tmp]
+  - name: api
+    root: app/laravel     # nested apps are normal
+    stack: laravel
+    app_path: app
+    psr4: { "App\\": "app/" }
+```
+
+## When *not* to use it
+
+Grep is still the right tool for string literals, config values, comments,
+migrations and template bodies — anything that isn't a PHP symbol. phpkg
+replaces grep for *structure*, not for text.
+
+## Requirements
+
+Python 3.10–3.13 (Kuzu and tree-sitter have no 3.14 wheels yet). No PHP runtime
+needed — parsing is static.
+
+## Status & contributing
+
+Beta. Built against a ~60k-node, ~100k-edge production codebase; broader
+framework-version coverage is exactly where outside testing helps most. Issues
+and PRs welcome — especially CakePHP 3/4 and non-standard Laravel layouts.
 
 ## License
 

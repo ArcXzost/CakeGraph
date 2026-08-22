@@ -1,0 +1,50 @@
+# phpkg configuration file
+# Place this in your project root as phpkg.yaml, .phpkg.yaml,
+# or in ~/.config/phpkg/config.yaml
+
+# Database settings
+database:
+  # Path to KuzuDB database (relative to project root, or absolute)
+  path: .phpkg/graph.db
+
+# Project settings
+project:
+  # Root of your CakePHP project
+  root: /path/to/your-project
+
+  # Path to external CakePHP core (for indexing frameworks outside project)
+  # cakephp_core_path: /usr/share/php/Cake_2.10
+
+  # CakePHP version (2, 3, 4, or 5). Leave null for auto-detect.
+  cake_version: 2
+
+  # Relative path to the app directory (CakePHP 2/3 convention)
+  app_path: app
+
+  # Additional plugin directories to index
+  # plugins:
+  #   - app/Plugin/DebugKit
+
+# Indexer settings
+indexer:
+  embeddings: false
+  nvidia_api_key: null  # Or set NVIDIA_API_KEY env var
+  community_detection: true
+  bm25_index: true
+  watch_debounce_ms: 500
+
+# IDE helper generation
+ide_helpers:
+  enabled: true
+  output_dir: .
+  generate_phpstorm_meta: true
+  generate_ide_models: true
+  generate_ide_helpers: true
+
+# MCP server settings
+mcp:
+  transport: stdio  # stdio or streamable-http
+  port: 8765
+  # Read-only mode prevents lock conflicts when MCP server runs concurrently
+  # with the indexer tool
+  read_only: true

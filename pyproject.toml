@@ -1,13 +1,37 @@
 [project]
-name = "cake-kg"
+name = "phpkg"
 version = "0.1.0"
-description = "CakePHP Knowledge Graph + MCP Server"
-requires-python = ">=3.10"
+description = "Code knowledge graph for large legacy PHP codebases (CakePHP 2/3 + Laravel), with an MCP server for coding agents"
+readme = "README.md"
+# Upper bound is load-bearing, not caution: kuzu and tree-sitter publish no
+# wheels for 3.14 yet, and without it `uvx phpkg` picks the newest interpreter
+# on the machine and tries to compile Kuzu from source -- a multi-minute
+# failure on the very first "one-click" install.
+requires-python = ">=3.10,<3.14"
+license = "MIT"
+keywords = [
+    "cakephp", "laravel", "php", "legacy-code", "knowledge-graph",
+    "mcp", "model-context-protocol", "claude", "code-search", "static-analysis",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: PHP",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "tree-sitter==0.25.2",
     "tree-sitter-php>=0.23.4",
     "kuzu==0.11.3",
     "fastmcp>=2.3",
+    # graspologic imports pkg_resources at runtime (layouts/colors.py) but
+    # doesn't declare setuptools as a dependency -- Python 3.12 no longer
+    # bundles it, so community detection silently crashed on every index run.
+    # setuptools >=81 removes pkg_resources outright, hence the ceiling. This
+    # is a stopgap: it comes off when graspologic stops importing it.
+    "setuptools<81",
     "graspologic>=0.3.4",
     "networkx>=3.4",
     "rank-bm25>=0.2.2",
@@ -21,6 +45,11 @@ dependencies = [
     "pyyaml>=6.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/ArcXzost/phpkg"
+Repository = "https://github.com/ArcXzost/phpkg"
+Issues = "https://github.com/ArcXzost/phpkg/issues"
+
 [project.optional-dependencies]
 embeddings = [
     "openai>=1.30",
@@ -28,15 +57,22 @@ embeddings = [
 ]
 
 [project.scripts]
-cake-kg = "cake_kg.cli:cli"
+phpkg = "phpkg.cli:cli"
+# Back-compat alias: this tool shipped as `cake-kg` before it grew Laravel
+# support and a name that admits it. Existing installs keep working.
+cake-kg = "phpkg.cli:cli"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["phpkg"]
 
 [tool.uv]
 dev-dependencies = [
     "ruff>=0.9",
     "pyright>=1.1",
     "mcp[cli]>=1.9",
+    "pytest>=9.1.1",
 ]

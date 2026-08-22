@@ -1,0 +1,24 @@
+{
+  "name": "phpkg",
+  "displayName": "phpkg \u2014 Legacy PHP Code Graph",
+  "version": "0.1.0",
+  "description": "Navigate huge CakePHP 2/3 and Laravel codebases without grep. Indexes symbols, callers, routes, model associations and DB-table access into a queryable graph, then serves it over MCP so agents stop burning context reading 20k-line files.",
+  "author": {
+    "name": "Lohit Majumder",
+    "url": "https://github.com/ArcXzost"
+  },
+  "homepage": "https://github.com/ArcXzost/phpkg",
+  "repository": "https://github.com/ArcXzost/phpkg",
+  "license": "MIT",
+  "keywords": [
+    "php",
+    "cakephp",
+    "laravel",
+    "legacy-code",
+    "knowledge-graph",
+    "code-search",
+    "refactoring"
+  ],
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json"
+}
