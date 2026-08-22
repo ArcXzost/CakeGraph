@@ -13,8 +13,18 @@ from pydantic import BaseModel, Field
 
 
 def make_node_id(node_type: str, fqn: str) -> str:
-    """Compute a stable node ID via xxhash64."""
-    return xxhash.xxh64(f"{node_type}:{fqn}").hexdigest()
+    """
+    Compute a stable node ID via xxhash64.
+
+    Encode explicitly: xxhash <4 silently accepted `str` and encoded it as
+    UTF-8, but 4.0 raises TypeError instead. Because that exception surfaced
+    inside per-file extraction -- where failures are caught and downgraded to
+    warnings -- a fresh install indexed every file, hashed none of them, and
+    reported "0 nodes" with a success tick. The digest is unchanged: hashing
+    `s` and `s.encode("utf-8")` produce identical values, so existing graphs
+    keep their node IDs.
+    """
+    return xxhash.xxh64(f"{node_type}:{fqn}".encode()).hexdigest()
 
 
 # ---------------------------------------------------------------------------

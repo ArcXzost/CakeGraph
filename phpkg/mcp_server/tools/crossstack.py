@@ -15,8 +15,14 @@ Tools: table_consumers, shared_tables, cross_stack_blast_radius, find_table
 
 from __future__ import annotations
 
+import logging
+import os
+from functools import lru_cache
+
 from phpkg.mcp_server.formatters import format_error, format_response
 from phpkg.mcp_server.server import get_server_conn, mcp
+
+logger = logging.getLogger(__name__)
 
 # Labels that can touch a table, grouped by which stack they belong to.
 CAKE_TABLE_LABELS = ("Model", "OrmTable")
@@ -29,9 +35,42 @@ def _rows(conn, cypher: str, params: dict | None = None) -> list[dict]:
     return [r.to_dict() for _, r in df.iterrows()]
 
 
+@lru_cache(maxsize=1)
+def _repo_stacks() -> dict[str, str]:
+    """
+    repo name -> declared stack, from the project's own configuration.
+
+    Read once per process; the repo list only changes when the config does,
+    and this is consulted per result row.
+    """
+    try:
+        from phpkg.config import resolve_repos
+
+        from phpkg.config import get_project_root
+
+        root = os.environ.get("PHPKG_PROJECT_ROOT") or str(get_project_root())
+        return {r.name: r.stack for r in resolve_repos(root)}
+    except Exception as e:  # noqa: BLE001
+        logger.debug("could not resolve repo stacks: %s", e)
+        return {}
+
+
 def _stack_of_method(source_key: str) -> str:
-    """Method is a shared label; the repo prefix on source_key disambiguates."""
+    """
+    Method is a shared label; the repo prefix on source_key disambiguates.
+
+    Resolved from the repo's *declared* stack rather than its name. The name
+    is not a signal: this previously answered "laravel" only when the repo
+    name happened to contain that word, which was true of the codebase this
+    was built against and false for a Laravel app called `api`, silently
+    labelling it CakePHP.
+    """
     repo = (source_key or "").split(":", 1)[0]
+    stack = _repo_stacks().get(repo, "")
+    if stack:
+        return "laravel" if stack.startswith("laravel") else "cake"
+    # Unknown repo (graph indexed under a config that has since changed):
+    # the old heuristic is still better than asserting "cake".
     return "laravel" if "laravel" in repo.lower() else "cake"
 
 

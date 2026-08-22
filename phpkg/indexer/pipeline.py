@@ -240,7 +240,9 @@ def run_index(
                     bits.append(f"{summary[key]} {lbl}")
             verbose(f"  {name}: " + ", ".join(bits))
 
-        task = progress.add_task("Indexing files...", total=len(items_to_process))
+        failures: list[str] = []
+        total_items = len(items_to_process)
+        task = progress.add_task("Indexing files...", total=total_items)
         for item in items_to_process:
             try:
                 result = extract_for_stack(
@@ -250,11 +252,25 @@ def run_index(
                 writer.write_nodes(result.nodes, source_key=item.key)
                 writer.write_edges(result.edges)
             except Exception as e:  # noqa: BLE001
+                failures.append(f"{item.repo_name}:{item.rel_path}: {e}")
                 _log(f"  warning: {item.repo_name}:{item.rel_path}: {e}")
             progress.update(task, advance=1)
 
         writer.flush()
         hash_store.save()
+
+        # Per-file extraction failures are downgraded to warnings so one bad
+        # file cannot abort a 10,000-file run. But when *every* file fails the
+        # run is not a success with an empty result -- it is a broken install,
+        # and saying "indexed 0 nodes" with a tick is how an incompatible
+        # dependency shipped undetected. Surface it as the error it is.
+        if failures and len(failures) == total_items:
+            raise IndexError(
+                f"all {total_items} file(s) failed to extract -- this is an "
+                f"environment problem, not an empty codebase. First error: "
+                f"{failures[0]}"
+            )
+
         stats = writer.stats
         verbose(
             f"  wrote {stats['nodes']} nodes, {stats['edges']} edges"
