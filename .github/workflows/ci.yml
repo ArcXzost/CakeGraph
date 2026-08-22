@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The full supported range. 3.14 is deliberately absent: kuzu and
+        # tree-sitter publish no wheels for it, which is why pyproject caps
+        # requires-python at <3.14.
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install ${{ matrix.python-version }}
+      - run: uv sync --python ${{ matrix.python-version }}
+      - run: uv run ruff check phpkg tests
+      - run: uv run pytest tests -q
+
+  clean-install:
+    # The dev tree resolves dependencies from uv.lock, so it cannot catch a
+    # break introduced by a newer release of a transitive dependency. This job
+    # installs the built wheel into a bare venv and indexes a real project --
+    # exactly the test that caught xxhash 4.0 producing a silently empty graph.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build
+      - name: Install the wheel with freshly resolved dependencies
+        run: |
+          uv venv --python 3.12 /tmp/clean
+          uv pip install --python /tmp/clean/bin/python dist/*.whl
+      - name: Index a synthetic CakePHP + Laravel project
+        run: |
+          mkdir -p /tmp/proj/app/{Controller,Model} /tmp/proj/api/app/Http/Controllers /tmp/proj/api/bootstrap
+          cat > /tmp/proj/app/Controller/OrdersController.php <<'PHP'
+          <?php
+          class OrdersController extends AppController {
+              public $uses = array('Order');
+              public function index() { $this->set('o', $this->Order->recent()); }
+          }
+          PHP
+          cat > /tmp/proj/app/Model/Order.php <<'PHP'
+          <?php
+          class Order extends AppModel {
+              public $useTable = 'orders';
+              public function recent() { return $this->find('all'); }
+          }
+          PHP
+          echo '{"require":{"laravel/framework":"^10.0"}}' > /tmp/proj/api/composer.json
+          touch /tmp/proj/api/artisan
+          echo '<?php return [];' > /tmp/proj/api/bootstrap/app.php
+          cat > /tmp/proj/api/app/Http/Controllers/OrderApiController.php <<'PHP'
+          <?php
+          namespace App\Http\Controllers;
+          use Illuminate\Support\Facades\DB;
+          class OrderApiController extends Controller {
+              public function recent() { return DB::table('orders')->get(); }
+          }
+          PHP
+          /tmp/clean/bin/phpkg init /tmp/proj
+          /tmp/clean/bin/phpkg index /tmp/proj
+      - name: Assert the graph is not empty
+        run: |
+          # "0 nodes" is the exact shape of the xxhash failure: a green tick
+          # over an empty graph. Fail loudly on it.
+          out=$(/tmp/clean/bin/phpkg status /tmp/proj)
+          echo "$out"
+          echo "$out" | grep -qE "Total\s+[1-9]" || { echo "::error::indexed an empty graph"; exit 1; }

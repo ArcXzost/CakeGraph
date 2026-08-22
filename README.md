@@ -146,6 +146,21 @@ replaces grep for *structure*, not for text.
 Python 3.10–3.13 (Kuzu and tree-sitter have no 3.14 wheels yet). No PHP runtime
 needed — parsing is static.
 
+## Releasing
+
+Publishing runs on PyPI Trusted Publishing (OIDC) — no API token is stored
+anywhere. Tag and push:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+CI runs the test matrix plus a clean-install job that builds the wheel,
+installs it with freshly resolved dependencies, and indexes a real project.
+That job exists because the dev tree pins dependencies via `uv.lock` and
+therefore cannot catch a break introduced by a *newer* release of one — which
+is exactly how xxhash 4.0 once produced a silently empty graph.
+
 ## Status & contributing
 
 Beta. Built against a ~60k-node, ~100k-edge production codebase; broader
